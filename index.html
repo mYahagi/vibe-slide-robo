@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>スライドロボ</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <h1>スライドロボ</h1>
+        <p class="sub">ロボットは壁かロボットにぶつかるまで止まらない。最短手数でターゲットへ！</p>
+      </header>
+      <main class="layout">
+        <section class="board-wrap">
+          <canvas id="board" aria-label="ゲーム盤"></canvas>
+          <div id="toast" class="toast" hidden></div>
+        </section>
+        <aside class="panel">
+          <div class="card target-card">
+            <div class="label">ラウンド <span id="round"></span></div>
+            <div class="target-line"><canvas id="target-icon" width="56" height="56"></canvas><span id="target-text"></span></div>
+          </div>
+
+          <div class="card stats">
+            <div><div class="label">手数</div><div class="big" id="moves">0</div></div>
+            <div><div class="label">最短</div><div class="big" id="optimal">?</div></div>
+            <div><div class="label">タイマー</div><div class="big" id="timer">--</div></div>
+          </div>
+
+          <div class="card">
+            <div class="label">ロボット選択 <kbd>1</kbd>〜<kbd>4</kbd></div>
+            <div class="robots" id="robot-buttons"></div>
+            <div class="dpad">
+              <button data-dir="0" aria-label="上">▲</button>
+              <button data-dir="3" aria-label="左">◀</button>
+              <button data-dir="2" aria-label="下">▼</button>
+              <button data-dir="1" aria-label="右">▶</button>
+            </div>
+          </div>
+
+          <div class="card actions">
+            <button id="undo">元に戻す <kbd>Z</kbd></button>
+            <button id="reset">位置リセット <kbd>R</kbd></button>
+            <button id="show-optimal">最短手数を見る</button>
+            <button id="hint">ヒント（1手）</button>
+            <button id="solution">解答を再生</button>
+            <button id="timer-btn">60秒タイマー <kbd>T</kbd></button>
+            <button id="next" class="primary">次のターゲット <kbd>N</kbd></button>
+          </div>
+
+          <div class="card">
+            <div class="label">成績 <span id="score"></span></div>
+            <div class="chips" id="chips"></div>
+          </div>
+
+          <div class="card">
+            <button id="new-game" class="wide">新しい盤面</button>
+            <div class="seed">盤面番号: <span id="seed"></span>（URL で共有できます）</div>
+          </div>
+
+          <details class="card help">
+            <summary>遊び方</summary>
+            <ul>
+              <li>中央に表示されたターゲットへ、同じ色のロボットを移動させます（虹色の★はどのロボットでも可）。</li>
+              <li>ロボットは上下左右に、壁か他のロボットにぶつかるまで滑り続けます。</li>
+              <li>ほかのロボットを動かして「止まり木」にするのがコツ。</li>
+              <li>操作：ロボットをドラッグ／スワイプ、またはロボットを選んで行きたい方向のマスをクリック。キーボードは <kbd>1</kbd>〜<kbd>4</kbd> で選択、矢印キー（WASD）で移動。</li>
+              <li>ゴールしてもロボットはその場に残り、次のターゲットへ続きます。全 17 ターゲットを最短手数で解けるか挑戦しましょう。</li>
+              <li>みんなで遊ぶなら：盤面を眺めて手数を宣言、最初の宣言で 60 秒タイマーを開始。一番少ない手数の人が実演します。</li>
+            </ul>
+          </details>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

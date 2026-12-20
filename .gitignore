@@ -1,0 +1,14 @@
+# 依存パッケージ・ビルド出力
+node_modules
+dist
+
+# 秘密情報・環境変数
+.env
+.env.*
+*.pem
+*.key
+
+# ローカルのツール設定・OS のゴミ
+.claude/
+.DS_Store
+*.log
