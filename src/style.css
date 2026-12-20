@@ -76,16 +76,27 @@ button.wide { width: 100%; }
 .dpad [data-dir='1'] { grid-column: 3; grid-row: 2; }
 .dpad button { padding: 0; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 2px; }
 .chip {
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--panel-2); border: 2px solid #4a4755;
-  font-size: 12px; display: grid; place-items: center;
+  --chip-bg: var(--panel-2);
+  --chip-border: #4a4755;
+  width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  background: var(--chip-bg); border: 2px solid var(--chip-border);
+  font: inherit; font-size: 12px; line-height: 1;
+  display: grid; place-items: center;
 }
-.chip.optimal { background: var(--accent); border-color: var(--accent); color: #1d1c22; }
-.chip.solved { background: #30a46c; border-color: #30a46c; }
-.chip.skipped { background: #4a4755; color: var(--muted); }
-.chip.current { border-color: var(--text); }
+.chip.optimal { --chip-bg: var(--accent); --chip-border: var(--accent); color: #1d1c22; }
+.chip.solved { --chip-bg: #30a46c; --chip-border: #30a46c; }
+.chip.skipped { --chip-bg: #4a4755; color: var(--muted); }
+.chip.current { --chip-border: var(--text); }
+/* 到達済みのステージはクリックで戻れる */
+button.chip { cursor: pointer; }
+button.chip:hover:not(:disabled) { background: var(--chip-bg); outline: 2px solid var(--text); outline-offset: 1px; }
+.chip.locked { opacity: 0.4; }
+.chip-cell { width: 28px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.chip-moves { min-height: 1em; font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip-moves.optimal { color: var(--accent); font-weight: 700; }
+button.small { margin-top: 10px; padding: 4px 10px; font-size: 0.8rem; color: var(--muted); }
 
 .seed { margin-top: 6px; color: var(--muted); font-size: 0.75rem; }
 

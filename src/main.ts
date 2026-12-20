@@ -14,16 +14,17 @@ import {
   xy,
 } from './board';
 import { ROBOT_COLORS, ROBOT_NAMES, Renderer, type RobotView, drawTargetMark } from './render';
+import {
+  type HistoryEntry,
+  type RoundResult,
+  betterResult,
+  clearGame,
+  loadGame,
+  loadLastSeed,
+  saveGame,
+} from './progress';
 import type { Move } from './solver';
 import type { SolveRequest, SolveResponse } from './solver.worker';
-
-type RoundResult = 'optimal' | 'solved' | 'skipped' | null;
-
-interface HistoryEntry {
-  robot: number;
-  from: number;
-  to: number;
-}
 
 interface Anim {
   robot: number;
@@ -41,6 +42,12 @@ const SHAPE_NAMES: Record<string, string> = {
   star: '★',
 };
 const TIMER_SECONDS = 60;
+const RESULT_LABELS: Record<string, string> = {
+  optimal: '最短でクリア',
+  solved: 'クリア',
+  skipped: 'スキップ',
+  none: '未クリア',
+};
 
 // ---------- DOM ----------
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -62,6 +69,7 @@ const ui = {
   timerBtn: $<HTMLButtonElement>('timer-btn'),
   next: $<HTMLButtonElement>('next'),
   newGame: $<HTMLButtonElement>('new-game'),
+  restart: $<HTMLButtonElement>('restart'),
   chips: $('chips'),
   score: $('score'),
   seed: $('seed'),
@@ -76,6 +84,18 @@ let roundStart: number[] = [];
 let targets: Target[] = [];
 let round = 0;
 let results: RoundResult[] = [];
+/** ステージごとの開始時のロボット位置（到達したステージだけ入っている） */
+let starts: (number[] | null)[] = [];
+/** ステージごとの、クリアした中で一番少ない自分の手数 */
+let moveCounts: (number | null)[] = [];
+/** ステージごとの最短手数（クリアしたときの値） */
+let optimalCounts: (number | null)[] = [];
+/** 今回クリアする前の成績と手数（クリア後に戻したとき元に戻すため） */
+let beforeClear: { result: RoundResult; moves: number | null; optimal: number | null } = {
+  result: null,
+  moves: null,
+  optimal: null,
+};
 let history: HistoryEntry[] = [];
 let selected = 0;
 let cleared = false;
@@ -110,36 +130,110 @@ function requestSolve(): void {
     solveFailed = !solution;
     updateUI();
   };
-  const req: SolveRequest = { id, walls: board.walls, robots: robots.slice(), target: targets[round] };
+  const req: SolveRequest = { id, walls: board.walls, robots: roundStart.slice(), target: targets[round] };
   worker.postMessage(req);
   updateUI();
 }
 
 // ---------- ゲーム進行 ----------
-function newGame(newSeed: number): void {
+/** 盤面番号の盤面を開く。保存された進捗があればそこから再開する */
+function openGame(newSeed: number): void {
   seed = newSeed;
-  history = [];
   const rng = makeRng(seed);
   board = generateBoard(rng);
-  robots = placeRobots(board, rng);
+  const initialRobots = placeRobots(board, rng);
   targets = shuffle([...board.targets], rng);
-  results = targets.map(() => null);
-  round = 0;
   location.hash = String(seed);
-  syncViews();
-  startRound();
+
+  const saved = loadGame(localStorage, seed, targets.length);
+  if (saved) {
+    results = saved.results;
+    moveCounts = saved.moves;
+    optimalCounts = saved.optimal;
+    starts = saved.starts;
+    round = saved.round;
+    roundStart = starts[round]!.slice();
+    robots = saved.robots.slice();
+    history = saved.history;
+    cleared = saved.cleared;
+    rememberBeforeClear();
+    resetRoundUI();
+    syncViews();
+    requestSolve();
+    if (cleared) showToast('このステージはクリア済みです<br><small>「次のターゲット」で続行</small>', 0);
+    persist();
+    return;
+  }
+  results = targets.map(() => null);
+  moveCounts = targets.map(() => null);
+  optimalCounts = targets.map(() => null);
+  starts = targets.map(() => null);
+  robots = initialRobots;
+  round = 0;
+  enterRound();
 }
 
-function startRound(): void {
+/** round 番目のステージを始める。一度来たステージなら、そのときの開始位置に戻す */
+function enterRound(): void {
+  const start = starts[round];
+  if (start) robots = start.slice();
+  else starts[round] = robots.slice();
   roundStart = robots.slice();
   history = [];
   cleared = false;
+  rememberBeforeClear();
+  resetRoundUI();
+  syncViews();
+  requestSolve();
+  persist();
+}
+
+function resetRoundUI(): void {
   optimalRevealed = false;
   timerEnd = 0;
   ui.timer.textContent = '--';
   ui.timer.classList.remove('warn');
   hideToast();
-  requestSolve();
+}
+
+/** 成績の丸から、一度到達したステージへ移動する */
+function jumpToRound(i: number): void {
+  if (busy() || i === round || !starts[i]) return;
+  round = i;
+  enterRound();
+}
+
+/** 成績をクリアして、この盤面を最初からやり直す */
+function restartGame(): void {
+  if (busy()) return;
+  if (!confirm('この盤面の成績と進み具合を消して、最初のステージからやり直しますか？')) return;
+  clearGame(localStorage, seed);
+  openGame(seed);
+}
+
+function rememberBeforeClear(): void {
+  beforeClear = { result: results[round], moves: moveCounts[round], optimal: optimalCounts[round] };
+}
+
+/** 今回のクリアで更新した成績と手数を取り消す */
+function revertClear(): void {
+  results[round] = beforeClear.result;
+  moveCounts[round] = beforeClear.moves;
+  optimalCounts[round] = beforeClear.optimal;
+}
+
+function persist(): void {
+  saveGame(localStorage, {
+    seed,
+    round,
+    results,
+    moves: moveCounts,
+    optimal: optimalCounts,
+    starts,
+    robots,
+    history,
+    cleared,
+  });
 }
 
 function syncViews(): void {
@@ -165,6 +259,7 @@ function tryMove(r: number, d: Dir, record = true): boolean {
   if (record) history.push({ robot: r, from, to });
   queueAnim(r, from, to);
   if (isGoal(targets[round], r, to)) onCleared();
+  persist();
   updateUI();
   return true;
 }
@@ -180,9 +275,14 @@ function onCleared(): void {
   cleared = true;
   const n = history.length;
   const best = solution?.length;
+  rememberBeforeClear();
   if (!replaying) {
+    // 以前の挑戦より良いときだけ成績と手数を更新する
     const result: RoundResult = best !== undefined && n <= best ? 'optimal' : 'solved';
-    results[round] = result;
+    results[round] = betterResult(results[round], result);
+    const prev = moveCounts[round];
+    if (prev === null || n < prev) moveCounts[round] = n;
+    if (best !== undefined) optimalCounts[round] = best;
   }
   celebrateStart = performance.now() + (anims.length ? 300 : 0);
   timerEnd = 0;
@@ -197,24 +297,26 @@ function onCleared(): void {
 function undo(): void {
   if (busy() || !history.length) return;
   if (cleared) {
-    if (results[round] !== null && !replaying) results[round] = null;
+    revertClear(); // 今回のクリアで付いた成績を取り消す
     cleared = false;
     hideToast();
   }
   const h = history.pop()!;
   robots[h.robot] = h.from;
   queueAnim(h.robot, h.to, h.from);
+  persist();
   updateUI();
 }
 
 function resetPositions(): void {
   if (busy()) return;
-  if (cleared && results[round] !== null) results[round] = null;
+  if (cleared) revertClear();
   robots = roundStart.slice();
   history = [];
   cleared = false;
   hideToast();
   syncViews();
+  persist();
   updateUI();
 }
 
@@ -229,13 +331,14 @@ function nextTarget(): void {
   if (round + 1 >= targets.length) {
     const opt = results.filter((r) => r === 'optimal').length;
     const ok = results.filter((r) => r === 'solved').length;
-    showToast(`全ターゲット終了！<br>最短 ${opt} / クリア ${ok} / ${targets.length}<br><small>「新しい盤面」で再挑戦</small>`, 0);
+    showToast(`全ターゲット終了！<br>最短 ${opt} / クリア ${ok} / ${targets.length}<br><small>成績の丸から好きなステージに戻れます</small>`, 0);
     cleared = true;
+    persist();
     updateUI();
     return;
   }
   round++;
-  startRound();
+  enterRound();
 }
 
 async function playSolution(): Promise<void> {
@@ -324,12 +427,26 @@ function updateUI(): void {
 
   ui.chips.innerHTML = '';
   targets.forEach((tg, i) => {
-    const chip = document.createElement('div');
-    chip.className = `chip ${results[i] ?? ''} ${i === round ? 'current' : ''}`;
+    // 一度到達したステージはボタンにして、クリックで戻れるようにする
+    const reached = starts[i] !== null;
+    const cell = document.createElement('div');
+    cell.className = 'chip-cell';
+    const chip = document.createElement(reached ? 'button' : 'div');
+    chip.className = `chip ${results[i] ?? ''} ${i === round ? 'current' : ''} ${reached ? '' : 'locked'}`;
     chip.textContent = SHAPE_NAMES[tg.shape];
     chip.style.color = results[i] ? '' : tg.color === -1 ? '#fff' : ROBOT_COLORS[tg.color];
-    chip.title = targetLabel(tg);
-    ui.chips.appendChild(chip);
+    const mine = moveCounts[i];
+    const best = optimalCounts[i];
+    const status = RESULT_LABELS[results[i] ?? 'none'];
+    const detail = mine !== null ? `・自分 ${mine} 手${best !== null ? ` / 最短 ${best} 手` : ''}` : '';
+    chip.title = `${i + 1}. ${targetLabel(tg)}（${status}${detail}）${reached && i !== round ? '\nクリックでこのステージへ' : ''}`;
+    if (reached) chip.addEventListener('click', () => jumpToRound(i));
+    // 丸の下に自分の手数（クリアしたステージだけ）
+    const count = document.createElement('span');
+    count.className = `chip-moves ${results[i] === 'optimal' ? 'optimal' : ''}`;
+    count.textContent = mine !== null ? `${mine}手` : '';
+    cell.append(chip, count);
+    ui.chips.appendChild(cell);
   });
   const opt = results.filter((r) => r === 'optimal').length;
   ui.score.textContent = `（最短 ${opt} / ${targets.length}）`;
@@ -427,9 +544,10 @@ ui.hint.addEventListener('click', showHint);
 ui.solution.addEventListener('click', () => void playSolution());
 ui.timerBtn.addEventListener('click', startTimer);
 ui.next.addEventListener('click', nextTarget);
+ui.restart.addEventListener('click', restartGame);
 ui.newGame.addEventListener('click', () => {
   if (busy()) return;
-  newGame(randomSeed());
+  openGame(randomSeed());
 });
 
 // ---------- ループ ----------
@@ -495,10 +613,10 @@ function seedFromHash(): number | null {
 window.addEventListener('resize', fitCanvas);
 window.addEventListener('hashchange', () => {
   const s = seedFromHash();
-  if (s !== null && s !== seed) newGame(s);
+  if (s !== null && s !== seed) openGame(s);
 });
 
 buildRobotButtons();
 fitCanvas();
-newGame(seedFromHash() ?? randomSeed());
+openGame(seedFromHash() ?? loadLastSeed(localStorage) ?? randomSeed());
 requestAnimationFrame(frame);

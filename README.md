@@ -29,6 +29,7 @@ npm run record:demo  # docs/demo.gif を撮り直す（システムの Chrome �
 | `src/board.ts` | 盤面データ・盤面生成・移動ルール |
 | `src/solver.ts` | 最短手数ソルバー |
 | `src/solver.worker.ts` | ソルバー用 Web Worker |
+| `src/progress.ts` | 進み具合・成績の保存と復元 |
 | `src/render.ts` | Canvas 描画 |
 | `src/main.ts` | ゲーム進行・入力・UI |
 | `scripts/record-demo.ts` | プレイ動画 GIF の撮影スクリプト |
@@ -38,3 +39,4 @@ npm run record:demo  # docs/demo.gif を撮り直す（システムの Chrome �
 - ロボットをドラッグ／スワイプ、またはロボットを選んで行きたい方向のマスをクリック
 - 選んだロボットはキーボードの矢印キーでも動かせる
 - `Z` キーで 1 手戻す（日本語入力がオンでも効く）
+- 進み具合と成績はブラウザ（localStorage）に盤面番号ごとに保存。成績の丸をクリックすると一度遊んだステージに戻れる。丸の下に各ステージを解いた自分の手数を表示し、「成績をクリアして最初から」でその盤面をやり直せる
