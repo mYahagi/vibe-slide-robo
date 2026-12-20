@@ -392,15 +392,24 @@ canvas.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('pointercancel', () => (drag = null));
 
-// キーボードは矢印キーでの移動だけ（ロボットの選択や他の操作はクリックで行う）
+// キーボードは矢印キーでの移動と Z キーでの「元に戻す」だけ（他の操作はクリックで行う）
 const KEY_DIRS: Record<string, Dir> = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+
+/** Z キーか。大文字・全角でも、日本語入力の変換中（key が 'Process'）でもキー位置で判定する */
+function isUndoKey(e: KeyboardEvent): boolean {
+  if (e.key === 'Process') return e.code === 'KeyZ';
+  return e.key.normalize('NFKC').toLowerCase() === 'z';
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const d = KEY_DIRS[e.key];
-  if (d === undefined) return;
-  e.preventDefault();
-  if (!busy()) tryMove(selected, d);
+  if (d !== undefined) {
+    e.preventDefault();
+    if (!busy()) tryMove(selected, d);
+  } else if (isUndoKey(e)) {
+    undo();
+  }
 });
 
 document.querySelectorAll<HTMLButtonElement>('.dpad button').forEach((b) =>
