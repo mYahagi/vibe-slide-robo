@@ -14,6 +14,7 @@ import {
   xy,
 } from './board';
 import { ROBOT_COLORS, ROBOT_NAMES, Renderer, type RobotView, drawTargetMark } from './render';
+import { normalizeKey } from './keys';
 import type { Move } from './solver';
 import type { SolveRequest, SolveResponse } from './solver.worker';
 
@@ -399,7 +400,8 @@ const KEY_DIRS: Record<string, Dir> = {
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const k = normalizeKey(e);
+  if (k === null) return;
   if (k in KEY_DIRS) {
     e.preventDefault();
     if (!busy()) tryMove(selected, KEY_DIRS[k]);
