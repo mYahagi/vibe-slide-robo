@@ -19,8 +19,9 @@
         </section>
         <aside class="panel">
           <div class="card target-card">
-            <div class="label">ラウンド <span id="round"></span></div>
+            <div class="label"><span id="round-label">ラウンド</span> <span id="round"></span></div>
             <div class="target-line"><canvas id="target-icon" width="56" height="56"></canvas><span id="target-text"></span></div>
+            <p id="shared-note" class="shared-note" hidden>共有されたステージです。成績は保存されません。</p>
           </div>
 
           <div class="card stats">
@@ -50,15 +51,16 @@
             <button id="next" class="primary">次のターゲット</button>
           </div>
 
-          <div class="card">
+          <div class="card" id="results-card">
             <div class="label">成績 <span id="score"></span></div>
             <div class="chips" id="chips"></div>
             <button id="restart" class="small">成績をクリアして最初から</button>
           </div>
 
           <div class="card">
+            <button id="share" class="wide">このステージを共有</button>
             <button id="new-game" class="wide">新しい盤面</button>
-            <div class="seed">盤面番号: <span id="seed"></span>（URL で共有できます）</div>
+            <div class="seed" id="seed-line">盤面番号: <span id="seed"></span>（URL で盤面ごと共有できます）</div>
           </div>
 
           <details class="card help">
@@ -70,6 +72,7 @@
               <li>操作：ロボットをドラッグ／スワイプ、またはロボットを選んで行きたい方向のマスをクリック。選んだロボットはキーボードの矢印キーでも動かせます。Z キーで 1 手戻せます。</li>
               <li>ゴールしてもロボットはその場に残り、次のターゲットへ続きます。全 17 ターゲットを最短手数で解けるか挑戦しましょう。</li>
               <li>進み具合と成績はブラウザに自動で保存され、ページを開き直しても続きから遊べます。成績の丸をクリックすると、一度遊んだステージに戻ってやり直せます。丸の下の数字はそのステージを解いた自分の一番少ない手数です。「成績をクリアして最初から」で、その盤面を最初からやり直せます。</li>
+              <li>「このステージを共有」で、今のステージをロボットの配置ごと URL にしてコピーできます。開いた人はそのステージ 1 つだけを遊べます。</li>
               <li>みんなで遊ぶなら：盤面を眺めて手数を宣言、最初の宣言で 60 秒タイマーを開始。一番少ない手数の人が実演します。</li>
             </ul>
           </details>

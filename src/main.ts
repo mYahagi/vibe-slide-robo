@@ -13,6 +13,7 @@ import {
   slide,
   xy,
 } from './board';
+import { parseHash, stageHash } from './share';
 import { ROBOT_COLORS, ROBOT_NAMES, Renderer, type RobotView, drawTargetMark } from './render';
 import {
   type HistoryEntry,
@@ -55,6 +56,9 @@ const canvas = $<HTMLCanvasElement>('board');
 const renderer = new Renderer(canvas);
 const ui = {
   round: $('round'),
+  roundLabel: $('round-label'),
+  resultsCard: $('results-card'),
+  seedLine: $('seed-line'),
   targetText: $('target-text'),
   targetIcon: $<HTMLCanvasElement>('target-icon'),
   moves: $('moves'),
@@ -70,6 +74,8 @@ const ui = {
   next: $<HTMLButtonElement>('next'),
   newGame: $<HTMLButtonElement>('new-game'),
   restart: $<HTMLButtonElement>('restart'),
+  share: $<HTMLButtonElement>('share'),
+  sharedNote: $('shared-note'),
   chips: $('chips'),
   score: $('score'),
   seed: $('seed'),
@@ -77,6 +83,8 @@ const ui = {
 };
 
 // ---------- 状態 ----------
+/** 1 つの盤面のステージ数（4 色 × 4 形 + 星） */
+const ROUND_COUNT = 17;
 let seed = 0;
 let board: Board;
 let robots: number[] = [];
@@ -101,6 +109,10 @@ let selected = 0;
 let cleared = false;
 let replaying = false;
 let optimalRevealed = false;
+/** 共有 URL から開いた 1 ステージだけのモード（成績は保存しない） */
+let sharedMode = false;
+/** 今開いている盤面・ステージを表す # 以降の文字列 */
+let currentHash = '';
 
 let solution: Move[] | null = null;
 let solving = false;
@@ -138,12 +150,9 @@ function requestSolve(): void {
 // ---------- ゲーム進行 ----------
 /** 盤面番号の盤面を開く。保存された進捗があればそこから再開する */
 function openGame(newSeed: number): void {
-  seed = newSeed;
-  const rng = makeRng(seed);
-  board = generateBoard(rng);
-  const initialRobots = placeRobots(board, rng);
-  targets = shuffle([...board.targets], rng);
-  location.hash = String(seed);
+  const initialRobots = setupBoard(newSeed);
+  sharedMode = false;
+  setHash(String(seed));
 
   const saved = loadGame(localStorage, seed, targets.length);
   if (saved) {
@@ -171,6 +180,56 @@ function openGame(newSeed: number): void {
   robots = initialRobots;
   round = 0;
   enterRound();
+}
+
+/** 盤面番号から盤面・ロボットの初期位置・ターゲットの順番を作る（返り値はロボットの初期位置） */
+function setupBoard(newSeed: number): number[] {
+  seed = newSeed;
+  const rng = makeRng(seed);
+  board = generateBoard(rng);
+  const initialRobots = placeRobots(board, rng);
+  targets = shuffle([...board.targets], rng);
+  return initialRobots;
+}
+
+/** 共有 URL のステージだけを開く。1 ステージだけのモードで、成績も進み具合も保存しない */
+function openSharedStage(newSeed: number, stage: number, start: number[]): void {
+  setupBoard(newSeed);
+  sharedMode = true;
+  setHash(stageHash(seed, stage, start));
+  results = targets.map(() => null);
+  moveCounts = targets.map(() => null);
+  optimalCounts = targets.map(() => null);
+  starts = targets.map(() => null);
+  starts[stage] = start.slice();
+  round = stage;
+  enterRound();
+}
+
+function setHash(h: string): void {
+  currentHash = h;
+  if (location.hash.slice(1) !== h) location.hash = h;
+}
+
+/** URL の # 以降を読んで、盤面かステージを開く。読めなければ false */
+function openFromHash(): boolean {
+  const state = parseHash(location.hash, ROUND_COUNT);
+  if (!state) return false;
+  if (location.hash.slice(1) === currentHash) return true;
+  if (state.kind === 'game') openGame(state.seed);
+  else openSharedStage(state.seed, state.round, state.robots);
+  return true;
+}
+
+/** 今のステージの開始位置を URL にしてコピーする */
+async function shareStage(): Promise<void> {
+  const url = `${location.origin}${location.pathname}#${stageHash(seed, round, roundStart)}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(`このステージの URL をコピーしました<br><small>開いた人は、この問題だけを同じ配置から遊べます</small>`, 2500);
+  } catch {
+    prompt('この URL を共有してください', url);
+  }
 }
 
 /** round 番目のステージを始める。一度来たステージなら、そのときの開始位置に戻す */
@@ -223,6 +282,7 @@ function revertClear(): void {
 }
 
 function persist(): void {
+  if (sharedMode) return;
   saveGame(localStorage, {
     seed,
     round,
@@ -291,7 +351,7 @@ function onCleared(): void {
     : best !== undefined && n <= best
       ? `🎉 クリア！ ${n} 手（最短）`
       : `クリア！ ${n} 手${best !== undefined ? `<br><small>最短は ${best} 手</small>` : ''}`;
-  showToast(`${msg}<br><small>「次のターゲット」で続行</small>`, 0);
+  showToast(sharedMode ? msg : `${msg}<br><small>「次のターゲット」で続行</small>`, 0);
 }
 
 function undo(): void {
@@ -322,6 +382,7 @@ function resetPositions(): void {
 
 function nextTarget(): void {
   if (busy()) return;
+  if (sharedMode) return; // 共有ステージは 1 ステージだけ
   if (!cleared) {
     // 未クリアでスキップ: 位置はラウンド開始時に戻す
     if (results[round] === null) results[round] = 'skipped';
@@ -404,7 +465,7 @@ function targetLabel(t: Target): string {
 
 function updateUI(): void {
   const t = targets[round];
-  ui.round.textContent = `${round + 1} / ${targets.length}`;
+  ui.round.textContent = sharedMode ? '' : `${round + 1} / ${targets.length}`;
   ui.targetText.textContent = targetLabel(t);
   const ictx = ui.targetIcon.getContext('2d')!;
   ictx.clearRect(0, 0, 56, 56);
@@ -422,6 +483,12 @@ function updateUI(): void {
   ui.undo.disabled = busy() || history.length === 0;
   ui.reset.disabled = busy() || history.length === 0;
   ui.next.disabled = busy();
+  // 共有ステージは 1 ステージだけなので、ほかのステージや盤面につながるものは出さない
+  ui.next.hidden = sharedMode;
+  ui.resultsCard.hidden = sharedMode;
+  ui.seedLine.hidden = sharedMode;
+  ui.sharedNote.hidden = !sharedMode;
+  ui.roundLabel.textContent = sharedMode ? '共有ステージ' : 'ラウンド';
 
   [...ui.robotButtons.children].forEach((b, i) => b.classList.toggle('selected', i === selected));
 
@@ -545,6 +612,7 @@ ui.solution.addEventListener('click', () => void playSolution());
 ui.timerBtn.addEventListener('click', startTimer);
 ui.next.addEventListener('click', nextTarget);
 ui.restart.addEventListener('click', restartGame);
+ui.share.addEventListener('click', () => void shareStage());
 ui.newGame.addEventListener('click', () => {
   if (busy()) return;
   openGame(randomSeed());
@@ -605,18 +673,11 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000);
 }
 
-function seedFromHash(): number | null {
-  const n = Number(location.hash.slice(1));
-  return location.hash.length > 1 && Number.isInteger(n) && n >= 0 ? n : null;
-}
 
 window.addEventListener('resize', fitCanvas);
-window.addEventListener('hashchange', () => {
-  const s = seedFromHash();
-  if (s !== null && s !== seed) openGame(s);
-});
+window.addEventListener('hashchange', () => void openFromHash());
 
 buildRobotButtons();
 fitCanvas();
-openGame(seedFromHash() ?? loadLastSeed(localStorage) ?? randomSeed());
+if (!openFromHash()) openGame(loadLastSeed(localStorage) ?? randomSeed());
 requestAnimationFrame(frame);
