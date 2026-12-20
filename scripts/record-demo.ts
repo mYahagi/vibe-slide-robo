@@ -1,7 +1,7 @@
 // README 用のプレイ動画 GIF を撮影する: npm run record:demo
 // - Vite の開発サーバーを起動し、システムの Chrome（Playwright）でゲームを開く
 // - 時計を固定して 1 コマずつ進めながらスクリーンショットを撮るので、毎回同じ映像になる
-// - ソルバーで最短手順を求め、それをキー操作で実演する
+// - ソルバーで最短手順を求め、ロボット選択はボタンのクリック、移動は矢印キーで実演する
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
@@ -63,16 +63,19 @@ try {
     }
   };
   const press = async (key: string) => page.keyboard.press(key);
+  // 偽の時計の下では Playwright の click が待ち続けるので、要素の click() を直接呼ぶ
+  const click = async (selector: string) => page.$eval(selector, (el) => (el as HTMLElement).click());
+  const pickRobot = (r: number) => click(`#robot-buttons button:nth-child(${r + 1})`);
 
   await capture(800);
   // 遠回りを 1 手やって「元に戻す」
   const first = moves[0];
   const wrong = ([0, 1, 2, 3] as Dir[]).find((d) => d !== first.dir && (d + 2) % 4 !== first.dir) ?? 0;
-  await press(String(first.robot + 1));
+  await pickRobot(first.robot);
   await capture(300);
   await press(ARROW[wrong]);
   await capture(900);
-  await press('z');
+  await click('#undo');
   await capture(900);
 
   // 最短手順を実演
@@ -80,7 +83,7 @@ try {
   for (const m of moves) {
     if (m.robot !== current) {
       current = m.robot;
-      await press(String(m.robot + 1));
+      await pickRobot(m.robot);
       await capture(350);
     }
     await press(ARROW[m.dir]);

@@ -55,13 +55,6 @@ button.primary { background: var(--accent); color: #1d1c22; border-color: var(--
 button.primary:hover:not(:disabled) { background: #ffc53d; }
 button.wide { width: 100%; }
 
-kbd {
-  font-size: 0.7em;
-  padding: 1px 4px;
-  border-radius: 4px;
-  border: 1px solid currentColor;
-  opacity: 0.6;
-}
 
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .actions .primary { grid-column: span 2; }

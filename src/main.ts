@@ -14,7 +14,6 @@ import {
   xy,
 } from './board';
 import { ROBOT_COLORS, ROBOT_NAMES, Renderer, type RobotView, drawTargetMark } from './render';
-import { normalizeKey } from './keys';
 import type { Move } from './solver';
 import type { SolveRequest, SolveResponse } from './solver.worker';
 
@@ -192,7 +191,7 @@ function onCleared(): void {
     : best !== undefined && n <= best
       ? `🎉 クリア！ ${n} 手（最短）`
       : `クリア！ ${n} 手${best !== undefined ? `<br><small>最短は ${best} 手</small>` : ''}`;
-  showToast(`${msg}<br><small>N キー / 「次のターゲット」で続行</small>`, 0);
+  showToast(`${msg}<br><small>「次のターゲット」で続行</small>`, 0);
 }
 
 function undo(): void {
@@ -260,7 +259,7 @@ function showHint(): void {
   // 現在位置がラウンド開始位置と一致する場合のみ、最短手順の次の 1 手を示す
   const atStart = history.length === 0;
   if (!atStart) {
-    showToast('ヒントは開始位置から表示します。<br><small>R キーでリセットしてから押してください</small>', 2200);
+    showToast('ヒントは開始位置から表示します。<br><small>「位置リセット」してから押してください</small>', 2200);
     return;
   }
   const m = solution[0];
@@ -393,32 +392,15 @@ canvas.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('pointercancel', () => (drag = null));
 
-const KEY_DIRS: Record<string, Dir> = {
-  ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3,
-  w: 0, d: 1, s: 2, a: 3,
-};
+// キーボードは矢印キーでの移動だけ（ロボットの選択や他の操作はクリックで行う）
+const KEY_DIRS: Record<string, Dir> = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = normalizeKey(e);
-  if (k === null) return;
-  if (k in KEY_DIRS) {
-    e.preventDefault();
-    if (!busy()) tryMove(selected, KEY_DIRS[k]);
-  } else if (k >= '1' && k <= '4') {
-    selectRobot(Number(k) - 1);
-  } else if (k === 'Tab') {
-    e.preventDefault();
-    selectRobot((selected + (e.shiftKey ? ROBOT_COUNT - 1 : 1)) % ROBOT_COUNT);
-  } else if (k === 'z' || k === 'Backspace') {
-    undo();
-  } else if (k === 'r') {
-    resetPositions();
-  } else if (k === 'n' || k === 'Enter') {
-    nextTarget();
-  } else if (k === 't') {
-    startTimer();
-  }
+  const d = KEY_DIRS[e.key];
+  if (d === undefined) return;
+  e.preventDefault();
+  if (!busy()) tryMove(selected, d);
 });
 
 document.querySelectorAll<HTMLButtonElement>('.dpad button').forEach((b) =>
