@@ -2,7 +2,6 @@ import './style.css';
 import {
   type Board,
   type Dir,
-  ROBOT_COUNT,
   SIZE,
   type Target,
   generateBoard,
@@ -490,7 +489,9 @@ function updateUI(): void {
   ui.sharedNote.hidden = !sharedMode;
   ui.roundLabel.textContent = sharedMode ? '共有ステージ' : 'ラウンド';
 
-  [...ui.robotButtons.children].forEach((b, i) => b.classList.toggle('selected', i === selected));
+  [...ui.robotButtons.children].forEach((b) =>
+    b.classList.toggle('selected', Number((b as HTMLElement).dataset.robot) === selected),
+  );
 
   ui.chips.innerHTML = '';
   targets.forEach((tg, i) => {
@@ -520,17 +521,24 @@ function updateUI(): void {
   ui.seed.textContent = String(seed);
 }
 
+/**
+ * ロボット選択ボタンの並び（左から赤・青・黄・緑）。1〜4 キーもこの順。
+ * 中のロボット番号（赤 0・緑 1・青 2・黄 3）は盤面の作り方や保存データ・共有 URL に使っているので変えない
+ */
+const ROBOT_BUTTON_ORDER = [0, 2, 3, 1];
+
 function buildRobotButtons(): void {
-  for (let i = 0; i < ROBOT_COUNT; i++) {
+  ROBOT_BUTTON_ORDER.forEach((r, pos) => {
     const b = document.createElement('button');
-    b.textContent = ROBOT_NAMES[i];
-    b.title = `${ROBOT_NAMES[i]}ロボット（${i + 1} キーでも選べます）`;
-    b.style.background = ROBOT_COLORS[i];
-    b.style.borderColor = ROBOT_COLORS[i];
-    b.style.color = i === 3 ? '#1d1c22' : '#fff';
-    b.addEventListener('click', () => selectRobot(i));
+    b.dataset.robot = String(r);
+    b.textContent = ROBOT_NAMES[r];
+    b.title = `${ROBOT_NAMES[r]}ロボット（${pos + 1} キーでも選べます）`;
+    b.style.background = ROBOT_COLORS[r];
+    b.style.borderColor = ROBOT_COLORS[r];
+    b.style.color = r === 3 ? '#1d1c22' : '#fff';
+    b.addEventListener('click', () => selectRobot(r));
     ui.robotButtons.appendChild(b);
-  }
+  });
 }
 
 // ---------- 入力 ----------
@@ -586,10 +594,10 @@ function isUndoKey(e: KeyboardEvent): boolean {
   return e.key.normalize('NFKC').toLowerCase() === 'z';
 }
 
-/** 1〜4 キーなら選ぶロボットの番号（0〜3）。全角や日本語入力の変換中でもキー位置で判定する */
+/** 1〜4 キーなら、ボタンの並び（赤・青・黄・緑）でその位置のロボット番号。全角や日本語入力の変換中でもキー位置で判定する */
 function robotKey(e: KeyboardEvent): number | null {
   const m = e.key === 'Process' ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : /^([1-4])$/.exec(e.key.normalize('NFKC'));
-  return m ? Number(m[1]) - 1 : null;
+  return m ? ROBOT_BUTTON_ORDER[Number(m[1]) - 1] : null;
 }
 
 window.addEventListener('keydown', (e) => {

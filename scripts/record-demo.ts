@@ -65,7 +65,7 @@ try {
   const press = async (key: string) => page.keyboard.press(key);
   // 偽の時計の下では Playwright の click が待ち続けるので、要素の click() を直接呼ぶ
   const click = async (selector: string) => page.$eval(selector, (el) => (el as HTMLElement).click());
-  const pickRobot = (r: number) => click(`#robot-buttons button:nth-child(${r + 1})`);
+  const pickRobot = (r: number) => click(`#robot-buttons button[data-robot="${r}"]`);
 
   await capture(800);
   // 遠回りを 1 手やって「元に戻す」
