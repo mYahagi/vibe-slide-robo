@@ -524,6 +524,7 @@ function buildRobotButtons(): void {
   for (let i = 0; i < ROBOT_COUNT; i++) {
     const b = document.createElement('button');
     b.textContent = ROBOT_NAMES[i];
+    b.title = `${ROBOT_NAMES[i]}ロボット（${i + 1} キーでも選べます）`;
     b.style.background = ROBOT_COLORS[i];
     b.style.borderColor = ROBOT_COLORS[i];
     b.style.color = i === 3 ? '#1d1c22' : '#fff';
@@ -585,6 +586,12 @@ function isUndoKey(e: KeyboardEvent): boolean {
   return e.key.normalize('NFKC').toLowerCase() === 'z';
 }
 
+/** 1〜4 キーなら選ぶロボットの番号（0〜3）。全角や日本語入力の変換中でもキー位置で判定する */
+function robotKey(e: KeyboardEvent): number | null {
+  const m = e.key === 'Process' ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : /^([1-4])$/.exec(e.key.normalize('NFKC'));
+  return m ? Number(m[1]) - 1 : null;
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const d = KEY_DIRS[e.key];
@@ -593,6 +600,9 @@ window.addEventListener('keydown', (e) => {
     if (!busy()) tryMove(selected, d);
   } else if (isUndoKey(e)) {
     undo();
+  } else {
+    const r = robotKey(e);
+    if (r !== null) selectRobot(r);
   }
 });
 
